@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SushiWin</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body { background-color: #1c1c1e; color: white; font-family: -apple-system, sans-serif; margin: 0; padding: 12px; padding-bottom: 100px; -webkit-tap-highlight-color: transparent; }
+        .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; position: sticky; top: 0; background: #1c1c1e; z-index: 100; padding-top: 5px; scrollbar-width: none;}
+        .tabs::-webkit-scrollbar { display: none; }
+        .tab { background: #2c2c2e; padding: 8px 16px; border-radius: 20px; white-space: nowrap; cursor: pointer; border: 1px solid #3a3a3c; font-size: 14px; transition: 0.2s; font-weight: 500; }
+        .tab.active { background: #ff9f0a; color: black; border-color: #ff9f0a; font-weight: 700; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+        .card { background: #2c2c2e; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; position: relative; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .card img { width: 100%; aspect-ratio: 1/1; object-fit: cover; background: #333; } 
+        .card-body { padding: 10px; display: flex; flex-direction: column; flex-grow: 1; }
+        .card h3 { font-size: 13px; margin: 0 0 4px 0; font-weight: 700; line-height: 1.2; height: 32px; overflow: hidden; }
+        .desc { font-size: 11px; color: #9a9a9e; margin-bottom: 8px; height: 42px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+        .price-row { display: flex; justify-content: space-between; align-items: center; margin-top: auto; }
+        .price { color: #fff; font-weight: 800; font-size: 15px; }
+        .btn-add { background: #3a3a3c; color: #ff9f0a; border: 1px solid #ff9f0a; padding: 6px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; width: 100%; text-align: center;}
+        .btn-add:active { background: #ff9f0a; color: black; }
+        .stepper { display: flex; align-items: center; gap: 5px; width: 100%; justify-content: space-between; display: none; }
+        .step-btn { width: 28px; height: 28px; background: #ff9f0a; color: black; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; }
+        .count-badge { background: #ff9f0a; color: black; border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; position: absolute; top: 8px; right: 8px; display: none; box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+        .floating-bar { position: fixed; bottom: 20px; left: 12px; right: 12px; background: rgba(44, 44, 46, 0.95); backdrop-filter: blur(10px); border-radius: 16px; padding: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid #3a3a3c; z-index: 500; transform: translateY(150%); transition: transform 0.3s ease; }
+        .floating-bar.visible { transform: translateY(0); }
+        .bar-total { font-size: 18px; font-weight: 800; color: white; }
+        .bar-desc { font-size: 11px; color: #9a9a9e; }
+        .btn-cart { background: #ff9f0a; color: black; border: none; padding: 10px 20px; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; align-items: flex-end; }
+        .modal.open { display: flex; }
+        .modal-content { background: #1c1c1e; width: 100%; height: 90%; border-top-left-radius: 20px; border-top-right-radius: 20px; padding: 20px; box-sizing: border-box; overflow-y: auto; animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-title { font-size: 24px; font-weight: 800; }
+        .btn-close { background: none; border: none; font-size: 24px; color: #888; cursor: pointer; }
+        .cart-item { display: flex; align-items: center; margin-bottom: 15px; background: #2c2c2e; padding: 10px; border-radius: 12px; }
+        .cart-item img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; margin-right: 10px; }
+        .cart-item-info { flex-grow: 1; }
+        .cart-item-title { font-weight: bold; font-size: 14px; }
+        .cart-item-price { color: #ff9f0a; font-size: 13px; margin-top: 4px; }
+        .cart-stepper { display: flex; align-items: center; gap: 10px; }
+        .cart-btn { width: 24px; height: 24px; background: #3a3a3c; color: white; border-radius: 6px; display: flex; justify-content: center; align-items: center; font-weight: bold; }
+        .form-block { margin-top: 30px; border-top: 1px solid #3a3a3c; padding-top: 20px; }
+        .input-group { margin-bottom: 15px; }
+        .label { font-size: 12px; color: #ff9f0a; font-weight: bold; margin-bottom: 5px; display: block; }
+        .input-field { width: 100%; padding: 12px; background: #2c2c2e; border: 1px solid #3a3a3c; border-radius: 8px; color: white; font-size: 14px; box-sizing: border-box; }
+        .delivery-switch { display: flex; background: #2c2c2e; border-radius: 10px; padding: 3px; margin-bottom: 15px; }
+        .d-option { flex: 1; padding: 10px; text-align: center; border-radius: 8px; cursor: pointer; font-size: 13px; color: #8e8e93; transition: 0.2s; font-weight: 500; }
+        .d-option.active { background: #ff9f0a; color: black; font-weight: bold; }
+        .sticks-block { display: none; }
+        .sticks-block.show { display: block; }
+        .stick-row { display: flex; align-items: center; gap: 15px; }
+        .stick-val { font-size: 18px; font-weight: bold; width: 30px; text-align: center; }
+        .btn-checkout { width: 100%; background: #ff9f0a; color: black; padding: 16px; border-radius: 12px; border: none; font-size: 18px; font-weight: 800; margin-top: 20px; cursor: pointer; }
+        .btn-checkout:disabled { background: #3a3a3c; color: #888; cursor: not-allowed; }
+        #error-log { display: none; color: red; background: black; padding: 10px; position: fixed; top: 0; left: 0; width: 100%; z-index: 9999; }
+    </style>
+</head>
+<body>
+    <div id="error-log"></div>
+    <div class="tabs">
+        <div class="tab active" onclick="filter('all', this)">Всі</div>
+        <div class="tab" onclick="filter('pizza', this)">Піца</div>
+        <div class="tab" onclick="filter('sushi', this)">Роли</div>
+        <div class="tab" onclick="filter('set', this)">Сети</div>
+        <div class="tab" onclick="filter('maki', this)">Макі</div>
+        <div class="tab" onclick="filter('gunkan', this)">Гункани</div>
+        <div class="tab" onclick="filter('nigiri', this)">Нігірі</div>
+        <div class="tab" onclick="filter('bowl', this)">Боули</div>
+        <div class="tab" onclick="filter('wok', this)">WOK</div>
+        <div class="tab" onclick="filter('extra', this)">Добавки</div>
+        <div class="tab" onclick="filter('drink', this)">Напої</div>
+    </div>
+
+    <div class="grid" id="products"></div>
+
+    <div class="floating-bar" id="floating-bar">
+        <div class="bar-info">
+            <span class="bar-total" id="bar-total">0 ₴</span>
+            <span class="bar-desc">Мін. замовлення 500 ₴</span>
+        </div>
+        <button class="btn-cart" onclick="openCart()">Кошик 🛒</button>
+    </div>
+
+    <div class="modal" id="cart-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Ваше замовлення</div>
+                <button class="btn-close" onclick="closeCart()">✕</button>
+            </div>
+            <div id="cart-items-container"></div>
+            <div class="form-block">
+                <div class="input-group sticks-block" id="sticks-block">
+                    <span class="label">🍴 Палички (персон):</span>
+                    <div class="stick-row">
+                        <div class="cart-btn" onclick="changeSticks(-1)">-</div>
+                        <div class="stick-val" id="stick-val">0</div>
+                        <div class="cart-btn" onclick="changeSticks(1)">+</div>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <span class="label">👤 Ваше ім'я</span>
+                    <input type="text" id="input-name" class="input-field" placeholder="Введіть ім'я">
+                </div>
+                <div class="input-group">
+                    <span class="label">📞 Телефон</span>
+                    <input type="tel" id="input-phone" class="input-field" placeholder="+380...">
+                </div>
+                <div class="input-group">
+                    <span class="label">🚚 Спосіб отримання</span>
+                    <div class="delivery-switch">
+                        <div class="d-option active" id="opt-pickup" onclick="setDelivery('pickup')">Самовивіз</div>
+                        <div class="d-option" id="opt-delivery" onclick="setDelivery('delivery')">Доставка (+60₴)</div>
+                    </div>
+                </div>
+                <div class="input-group" id="address-group" style="display:none;">
+                    <span class="label">📍 Адреса доставки</span>
+                    <input type="text" id="input-address" class="input-field" placeholder="Вулиця, дім, квартира">
+                </div>
+                <div class="input-group">
+                    <span class="label">✍️ Коментар</span>
+                    <input type="text" id="input-comment" class="input-field" placeholder="Побажання...">
+                </div>
+                <button class="btn-checkout" id="btn-checkout" onclick="submitOrder()">Оформити за 0 ₴</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Відлов помилок
+        window.onerror = function(message, source, lineno, colno, error) {
+            document.getElementById('error-log').style.display = 'block';
+            document.getElementById('error-log').innerHTML += `Error: ${message} at line ${lineno}<br>`;
+        };
+
+        const tg = window.Telegram.WebApp;
+        try { tg.expand(); } catch(e) {}
+
+        let cart = {};
+        let deliveryType = 'pickup';
+        let deliveryCost = 0;
+        let sticks = 0;
+        const FIXED_DELIVERY_PRICE = 60;
+        const MIN_ORDER = 500;
+
+        function loadUserData() {
+            try {
+                const sName = localStorage.getItem("sushi_name");
+                const sPhone = localStorage.getItem("sushi_phone");
+                const sAddr = localStorage.getItem("sushi_address");
+                if (sName) document.getElementById('input-name').value = sName;
+                else if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+                    const u = tg.initDataUnsafe.user;
+                    document.getElementById('input-name').value = u.first_name || u.username || "";
+                }
+                if (sPhone) document.getElementById('input-phone').value = sPhone;
+                if (sAddr) document.getElementById('input-address').value = sAddr;
+            } catch(e) { console.log(e); }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            loadUserData();
+            document.getElementById('input-name').addEventListener('input', (e) => localStorage.setItem("sushi_name", e.target.value));
+            document.getElementById('input-phone').addEventListener('input', (e) => localStorage.setItem("sushi_phone", e.target.value));
+            document.getElementById('input-address').addEventListener('input', (e) => localStorage.setItem("sushi_address", e.target.value));
+        });
+
+        const products = [
+            {id: "130", cat: "pizza", name: "Піца 4 сира", price: 290, desc: "550 г. Груша, Сир моцарела, Сир дор блю, Сир пармезан, Вершковий соус, Сир Філадельфія", img: "https://sushiwin.vn.ua/img/products/130/myPB1AShP6CZ51YnOORNP0SR1QrPq6AaUOK9zX5a.jpeg"},
+            {id: "131", cat: "pizza", name: "Піца Карбонара", price: 270, desc: "450 г. Бекон, Сир моцарела, Сир пармезан, Вершковий соус, Перепелині яйця", img: "https://sushiwin.vn.ua/img/products/131/FTSrYmUNzcXpIwgB36naCOburMfCCehlGNaAubV3.jpeg"},
+            {id: "132", cat: "pizza", name: "Піца Гавайська", price: 285, desc: "470 г. Сир моцарела, Маслини, Куряче філе, Каперси, Ананас, Вершковий соус", img: "https://sushiwin.vn.ua/img/products/132/CqFdgXYrP5NLE6F0v0sXfXp9JNP8igtJadJA3xMU.jpeg"},
+            {id: "133", cat: "pizza", name: "Піца Папероні (гостра)", price: 260, desc: "430 г. Папероні, Сир моцарела, Маслини, Салямі, Соус томатний", img: "https://sushiwin.vn.ua/img/products/133/PJNUcUumws7keFNvnA7xTHT5LILtX3a5jixvYZXi.jpeg"},
+            {id: "134", cat: "pizza", name: "Піца Pizza Win", price: 330, desc: "440 г. Лосось, Креветки, Рукола, Сир моцарела, Маслини, Гострий томатно-вершковий соус", img: "https://sushiwin.vn.ua/img/products/134/I4uKvjHVpu4Uc2wXNMfekAccpDGSRyzLTnrEgfIv.jpeg"},
+            {id: "135", cat: "pizza", name: "Піца Маргарита", price: 210, desc: "400 г. Сир моцарела, Томати, Соус томатний", img: "https://sushiwin.vn.ua/img/products/135/eKH4Sa4WvNqU2YHV3lMrqIdyg67FGAK2krSxDRdN.jpeg"},
+            {id: "136", cat: "pizza", name: "Піца Прошуто", price: 280, desc: "400 г. Рукола, Прошуто, Сир моцарела, Соус томатний", img: "https://sushiwin.vn.ua/img/products/136/OTVNMcGjeijbwFpq9q4fsf2F0jkN53F0wT75a6ar.jpeg"},
+            {id: "137", cat: "pizza", name: "Піца Цезаріо", price: 290, desc: "550 г. Бекон, Сир моцарела, Куряче філе, Салат айсберг, Соус Цезаріо, Томати, Сир пармезан, Перепелині яйця", img: "https://sushiwin.vn.ua/img/products/137/bNrFKRNAVy4CWXRcMIMYU17lFUITnfcB4omzifmc.jpeg"},
+            {id: "138", cat: "pizza", name: "Піца Капрічоза", price: 275, desc: "550 г. Цибуля, Сир моцарела, Гриби шампіньйони, Шинка, Соус томатний", img: "https://sushiwin.vn.ua/img/products/138/sOcVqBxZf2BE4JLD2eMIPlQ6A252FDdEf6doaKp0.jpeg"},
+            {id: "140", cat: "pizza", name: "Піца Мисливська", price: 280, desc: "540 г. Сир моцарела, Болгарський перець, Мисливські ковбаски, Гриби шампіньйони, Соус томатний, Зелена цибуля", img: "https://sushiwin.vn.ua/img/products/140/gySfLauNx7ApToPCLMmms3MWG3nlzUkI7bp1F1RE.jpeg"},
+            {id: "141", cat: "pizza", name: "Піца Салямі", price: 250, desc: "410 г. Сир моцарела, Салямі, Соус томатний", img: "https://sushiwin.vn.ua/img/products/141/WDXljFgT483Zj9GwKwSMGxTNLrwsyRtTfwl54cgz.jpeg"},
+            {id: "148", cat: "pizza", name: "Сушіманія", price: 340, desc: "520 г. Вугор, Лосось, Кунжут, Тигрова креветка, Соус унагі, Рукола, Сир моцарела, Вершковий соус, Салат Лолло россо", img: "https://sushiwin.vn.ua/img/products/148/hCkx4XYShL8k3Q8T9wSPigM8BYlCJi50bPJ8x6Hb.jpeg"},
+            {id: "149", cat: "pizza", name: "М‘ясна", price: 300, desc: "510 г. Зелена цибуля, Бекон, Сир моцарела, Салямі, Мисливські ковбаски, Шинка, Соус томатний", img: "https://sushiwin.vn.ua/img/products/149/CqySJ02vXa8JGQ7742tHUjOAokj2la8kN26jvHOm.jpeg"},
+            {id: "150", cat: "pizza", name: "Українська", price: 290, desc: "560 г. Зелена цибуля, Бекон, Сир моцарела, Мисливські ковбаски, Соус томатний, Перепелині яйця, Мариновані корнішони, Мариновані шампіньйони, Гірчиця", img: "https://sushiwin.vn.ua/img/products/150/OR8Lqbf5gmt8ljP5us8yIPOps8UAm1MBacef5PJc.jpeg"},
+            {id: "151", cat: "pizza", name: "Овочева", price: 240, desc: "560 г. Сир моцарела, Болгарський перець, Гриби шампіньйони, Соус томатний, Кукурудза консервована, Помідор", img: "https://sushiwin.vn.ua/img/products/151/i6mQ2QSCBJGJlJ8hdeyBrgJigMHWUni3istvWV9q.jpeg"},
+            {id: "189", cat: "pizza", name: "Верона", price: 280, desc: "540 г. Сир моцарела, Курка, Салямі, Гриби шампіньйони, Вершковий соус, Зелена цибуля.", img: "https://sushiwin.vn.ua/img/products/189/QHEyFcWaLGprKtdEmqseuRTThlPLOFeu3fpL2AXO.jpeg"},
+            {id: "190", cat: "pizza", name: "Палермо", price: 300, desc: "540 г. Пармезан, Бекон, Сир моцарела, Куряче філе, Сир дор блю, Гірчиця", img: "https://sushiwin.vn.ua/img/products/190/uok5KfteuGXCvJNDNHnpbO30xWWT36YqL2E8SqZg.jpeg"},
+            {id: "191", cat: "pizza", name: "Флоренція", price: 285, desc: "540 г. Зелена цибуля, Сир моцарела, Куряче філе, Гриби шампіньйони, Сир пармезан, Вершковий соус, Гірчиця", img: "https://sushiwin.vn.ua/img/products/191/Lyp6rPbZ1TjoyjxYEV05ISIWOZTe4j9wSxAbfMnf.jpeg"},
+            {id: "194", cat: "pizza", name: "Барбекю ( гостра )", price: 295, desc: "540 г. Бекон, Зелена цибуля, Сир моцарела, Соус томатний, Стручкова фасоля, Синя цибуля, Свинина, Кукурудза", img: "https://sushiwin.vn.ua/img/products/194/OYU3wAm0v06RXplgCvxSj7jttUnLJLxKxtPC6GoZ.jpeg"},
+            {id: "219", cat: "pizza", name: "Тоскана", price: 310, desc: "690 г. Сир моцарела, Куряче філе, Мисливські ковбаски, Гриби шампіньйони, Шинка, Вершковий соус, Кукурудза консервована, Помідор, Соус медово -гірчичний", img: "https://sushiwin.vn.ua/img/products/219/UJWVNa9VoPHAwVGhGFNXtV22VnpqRN7IzoGEI5XY.jpeg"},
+            {id: "220", cat: "pizza", name: "Селянська", price: 300, desc: "620 г. Бекон, Сир моцарела, Мариновані корнішони, Чедер, Синя цибуля, Свинина, Соус барбекю", img: "https://sushiwin.vn.ua/img/products/220/4dAlbDoLlX9ZbLmPS8QLno1eBqU9kFAFrRa99gOR.jpeg"},
+            {id: "221", cat: "pizza", name: "Бургерна", price: 320, desc: "750 г. Бекон, Сир моцарела, Салат айсберг, Шинка, Сир пармезан, Кукурудза консервована, Помідор, Соус бургерний", img: "https://sushiwin.vn.ua/img/products/221/mzMeFhfI9TlnRRDL6CNXZyTPhKOeAlmcYXla7w9i.jpeg"},
+            {id: "17", cat: "maki", name: "Хосо-макі огірок", price: 60, desc: "120 г. Норі, Рис, Огірок", img: "https://sushiwin.vn.ua/img/products/17/iqekbDI099hSO3kAqYNqH3bGxH0tvVNL5UtHp3dE.jpeg"},
+            {id: "18", cat: "maki", name: "Хосо-макі авокадо", price: 70, desc: "120 г. Авокадо, Норі, Рис", img: "https://sushiwin.vn.ua/img/products/18/fyWIczX9cJ0JlKbhbxcw5ptWDtyY2PnYoXn4ckYX.jpeg"},
+            {id: "19", cat: "maki", name: "Хосо-макі лосось", price: 110, desc: "120 г. Норі, Рис, Лосось", img: "https://sushiwin.vn.ua/img/products/19/O5U1CfsT4RIsQjPx0pOvvvuc2sul4BjhwpGDPJFW.jpeg"},
+            {id: "20", cat: "maki", name: "Хосо-макі тунець", price: 120, desc: "120 г. Норі, Рис, Тунець", img: "https://sushiwin.vn.ua/img/products/20/GbjQ8u3Sfa2veVxeNG6L6lefCDn0RrdGnpbXnT5u.jpeg"},
+            {id: "21", cat: "maki", name: "Хосо-макі вугор", price: 130, desc: "120 г. Вугор, Норі, Рис, Кунжут, Соус унагі", img: "https://sushiwin.vn.ua/img/products/21/0wFoXQI2Ui6PZpM9O3Qfa8og9QMSFQakVPqWi888.jpeg"},
+            {id: "22", cat: "maki", name: "Хосо-макі креветки", price: 115, desc: "120 г. Норі, Рис, Креветки", img: "https://sushiwin.vn.ua/img/products/22/WlZSqL3rWo3l84T3UlI5rHhV4v7XIt9CVtST7rtf.jpeg"},
+            {id: "198", cat: "maki", name: "Хенд рол з куркою", price: 150, desc: "320 г. Крем-сир, Огірок, Норі, Рис, Айсберг, Соус Фелікс, Куряче філе, Чедер", img: "https://sushiwin.vn.ua/img/products/198/LA0PEhJa0NJyurm8pinKZxzj5n0ylJxzPgdzRTKh.png"},
+            {id: "199", cat: "maki", name: "Хенд рол з вугрем", price: 200, desc: "310 г. Вугор, Крем-сир, Огірок, Норі, Рис, Айсберг, Соус унагі, Соус Фелікс", img: "https://sushiwin.vn.ua/img/products/199/wwq7R7oIUhqHVAeCU7afYjPzXvkfmr5KotrR5uIy.png"},
+            {id: "200", cat: "maki", name: "Хенд рол з креветкою", price: 180, desc: "300 г. Крем-сир, Огірок, Норі, Рис, Айсберг, Креветки, Соус Фелікс", img: "https://sushiwin.vn.ua/img/products/200/7TXYIR9so7LJeA1yk9p3YaLsLBN8RM1pEEC2xK6r.png"},
+            {id: "201", cat: "maki", name: "Хенд рол з с/с лососем", price: 170, desc: "310 г. Крем-сир, Огірок, Норі, Рис, Айсберг, Соус Фелікс, Лосось с/с", img: "https://sushiwin.vn.ua/img/products/201/S7JCZCBVXP5PbA7OHE2yrG9pKsUGlQsxzZCZNREK.png"},
+            {id: "23", cat: "sushi", name: "Лосось в ікрі", price: 230, desc: "220 г. Авокадо, Огірок, Японський майонез, Норі, Рис, Лосось, Ікра тобіко", img: "https://sushiwin.vn.ua/img/products/23/7UoTUFTPuD8iBJCszOUDL5ZK5q6Ks6zOfSozWo4A.jpeg"},
+            {id: "24", cat: "sushi", name: "Лосось в кунжуті", price: 220, desc: "220 г. Авокадо, Огірок, Рис, Лосось, Кунжут", img: "https://sushiwin.vn.ua/img/products/24/KChzu4REtP1w0BZsY3OIRUePu7lvaRHoRqDDuUCZ.jpeg"},
+            {id: "25", cat: "sushi", name: "Тунець в ікрі", price: 240, desc: "220 г. Авокадо, Огірок, Норі, Рис, Ікра тобіко, Тунець, Японський майонез", img: "https://sushiwin.vn.ua/img/products/25/oxxaNcy8aFX74ZCFWIM2jiOnnqWDKXddeNE57jxL.jpeg"},
+            {id: "26", cat: "sushi", name: "Тунець в кунжуті", price: 230, desc: "220 г. Авокадо, Огірок, Японський майонез, Норі, Рис, Кунжут, Тунець", img: "https://sushiwin.vn.ua/img/products/26/7fJAKXKBDZPNV6Y6LwlmigOUzNwLC6Ux6UupVH8o.jpeg"},
+            {id: "27", cat: "sushi", name: "Креветка в ікрі", price: 235, desc: "220 г. Авокадо, Огірок, Японський майонез, Норі, Рис, Ікра тобіко, Креветки", img: "https://sushiwin.vn.ua/img/products/27/jqy1CDcq1bIXJHX5thybPh6WMn7jtKx4jIbNzUx6.jpeg"},
+            {id: "28", cat: "sushi", name: "Креветка в кунжуті", price: 225, desc: "220 г. Авокадо, Огірок, Японський майонез, Норі, Рис, Кунжут, Креветки", img: "https://sushiwin.vn.ua/img/products/28/LjDZjpnvdQF2nILAFm9ebiyqD0fjkJDqBBHoggZD.jpeg"},
+            {id: "29", cat: "sushi", name: "Вугор в ікрі", price: 270, desc: "220 г. Вугор, Авокадо, Огірок, Японський майонез, Норі, Рис, Ікра тобіко, Соус унагі", img: "https://sushiwin.vn.ua/img/products/29/0Pf3Br9ylujpdLo1YFDTswIC0oTe31Btflg4Jk2e.jpeg"},
+            {id: "30", cat: "sushi", name: "Вугор в кунжуті", price: 260, desc: "220 г. Вугор, Авокадо, Огірок, Японський майонез, Норі, Рис, Кунжут", img: "https://sushiwin.vn.ua/img/products/30/16kwmbybYAPuEQegMhkNM8N7nZgqRfsCRfBnJs9Q.jpeg"},
+            {id: "33", cat: "sushi", name: "Філадельфія дрім Преміум", price: 310, desc: "300 г. Авокадо, Крем-сир, Норі, Рис, Лосось, Соус унагі", img: "https://sushiwin.vn.ua/img/products/33/mpv4XczrAl8eQPpKbzGwTBzBMIcnazoI3oVaZxT6.jpeg"},
+            {id: "34", cat: "sushi", name: "Філадельфія з тунцем Преміум", price: 320, desc: "300 г. Крем-сир, Огірок, Японський майонез, Норі, Рис, Тунець", img: "https://sushiwin.vn.ua/img/products/34/nLTepwByfTL5Om1COexUuBUlpK1O6aQcS89JtWXK.jpeg"},
+            {id: "35", cat: "sushi", name: "Філадельфія унагі Преміум", price: 340, desc: "300 г. Вугор, Авокадо, Крем-сир, Ікра масаго, Норі, Рис, Кунжут, Соус унагі", img: "https://sushiwin.vn.ua/img/products/35/CwH4BFZg606jBEktGuw93F7KqIE1s77Fhgl4nZJr.jpeg"},
+            {id: "37", cat: "sushi", name: "Філадельфія", price: 230, desc: "250 г. Крем-сир, Огірок, Японський майонез, Норі, Рис, Лосось", img: "https://sushiwin.vn.ua/img/products/37/MUdFWEtjEO1Cfnmxfvb4dXXeVXoOVZfIiK4RQcGC.jpeg"},
+            {id: "38", cat: "sushi", name: "Філадельфія класік", price: 220, desc: "220 г. Крем-сир, Огірок, Норі, Рис, Кунжут, Лосось", img: "https://sushiwin.vn.ua/img/products/38/soPvpzV049W0xiA3N4kJoibV5OAkzlIzQ9EMRd5j.jpeg"},
+            {id: "39", cat: "sushi", name: "Філадельфія абогадо", price: 240, desc: "250 г. Авокадо, Крем-сир, Ікра масаго, Норі, Рис, Лосось, Соус унагі", img: "https://sushiwin.vn.ua/img/products/39/W6uKnX9QN3w2iJvHcobZnDOPZUNd3utruNYDcg0T.jpeg"},
+            {id: "40", cat: "sushi", name: "Філадельфія дрім", price: 260, desc: "240 г. Авокадо, Крем-сир, Норі, Рис, Лосось, Соус унагі", img: "https://sushiwin.vn.ua/img/products/40/mba86gGvfYGJ39G4c0senjdJyAvrlU45lIO0Ez5X.jpeg"},
+            {id: "41", cat: "sushi", name: "Філадельфія унагі", price: 305, desc: "240 г. Вугор, Авокадо, Крем-сир, Норі, Рис, Кунжут, Соус унагі, Ікра масаго", img: "https://sushiwin.vn.ua/img/products/41/H43BpNHlcYmZgOUPLK3XKe2cl2LXFppygCCrQQ3r.jpeg"},
+            {id: "42", cat: "sushi", name: "Філадельфія з пармезаном", price: 265, desc: "260 г. Авокадо, Крем-сир, Норі, Рис, Лосось, Пармезан, Рукола", img: "https://sushiwin.vn.ua/img/products/42/IwXvMZRDm37G5U7etZZY0hCVHn7Ff8HcPdzqVtXW.jpeg"},
+            {id: "44", cat: "sushi", name: "Філадельфія з тунцем", price: 280, desc: "250 г. Крем-сир, Огірок, Зелена цибуля, Японський майонез, Норі, Рис, Тунець", img: "https://sushiwin.vn.ua/img/products/44/37fmG6bJAlRjCUrNWUxSmqKXSegndzT5JpcPlFfc.jpeg"},
+            {id: "45", cat: "sushi", name: "Філадельфія з грушею", price: 270, desc: "240 г. Крем-сир, Ікра масаго, Норі, Груша, Рис, Лосось, Соус унагі", img: "https://sushiwin.vn.ua/img/products/45/UgvNLRUGxL5OKpd30VlDzWY67OY0gr739sOO69GF.jpeg"},
+            {id: "46", cat: "sushi", name: "Ямато", price: 300, desc: "250 г. Вугор, Авокадо, Норі, Рис, Лосось, Тигрова креветка, Тунець, Соус унагі", img: "https://sushiwin.vn.ua/img/products/46/pJr39oglfYamNk0vfDEWiUZRWNlwMiws2V3fxCG8.jpeg"},
+            {id: "48", cat: "sushi", name: "Катана", price: 290, desc: "240 г. Авокадо, Зелена цибуля, Японський майонез, Норі, Рис, Лосось, Тигрова креветка", img: "https://sushiwin.vn.ua/img/products/48/lAXYtlwTjmX1ynuIuseEV6M3awc3WnQodMhx5scD.jpeg"},
+            {id: "49", cat: "sushi", name: "Фірмовий рол", price: 275, desc: "230 г. Водорості, Норі, Рис, Лосось, Кунжут", img: "https://sushiwin.vn.ua/img/products/49/lweLGAG0sLPEWoE7myHPcYWhHgPXJ6Mslx3qY5hC.jpeg"},
+            {id: "54", cat: "sushi", name: "Вулкан", price: 240, desc: "230 г. Крем-сир, Сніжний краб, Огірок, Зелена цибуля, Ікра масаго, Норі, Рис, Соус спайсі", img: "https://sushiwin.vn.ua/img/products/54/vvzfgCTGjkU26FreDStOCGgeYHkWrZm9UoqCjN9M.jpeg"},
+            {id: "55", cat: "sushi", name: "Грін-рол", price: 210, desc: "210 г. Авокадо, Огірок, Норі, Горіховий соус, Рис", img: "https://sushiwin.vn.ua/img/products/55/MRTeSuWYiYTP2T8CJth7aUfEElLYNorB38X1iAuh.jpeg"},
+            {id: "60", cat: "sushi", name: "Зелений дракон", price: 290, desc: "240 г. Вугор, Авокадо, Огірок, Ікра масаго, Норі, Рис, Кунжут, Соус унагі", img: "https://sushiwin.vn.ua/img/products/60/KHNMcZz1twmKinFt1dnjkcCczxpWAQ4bIIcnHDeY.jpeg"},
+            {id: "61", cat: "sushi", name: "Золотий дракон", price: 350, desc: "260 г. Вугор, Крем-сир, Огірок, Норі, Рис, Лосось, Кунжут, Соус унагі", img: "https://sushiwin.vn.ua/img/products/61/OKJXtTjm7XWGtmJEmOalYMFJCr9VYkvMd2H84zc2.jpeg"},
+            {id: "62", cat: "sushi", name: "Червоний дракон", price: 305, desc: "240 г. Вугор, Огірок, Ікра лососева, Японський майонез, Норі, Рис, Лосось", img: "https://sushiwin.vn.ua/img/products/62/vA60On9SKyDNcv2vxgLx5y2QVQV4RQyumKYcW7UQ.jpeg"},
+            {id: "111", cat: "sushi", name: "Мега Філа", price: 320, desc: "280 г. Вугор, Авокадо, Крем-сир, Ікра тобіко, Соус унагі", img: "https://sushiwin.vn.ua/img/products/111/6erN7UTyun8wGFSIq4hSPFbxGJwZZeD2XEKZcHAJ.jpeg"},
+            {id: "112", cat: "sushi", name: "Умімак", price: 250, desc: "240 г. Огірок, Японський майонез, Лосось, Креветки, Ікра тобіко", img: "https://sushiwin.vn.ua/img/products/112/QXBNsSxRqVlBR79k4LLOW84y9y6GN9G6yyHutTEb.jpeg"},
+            {id: "114", cat: "sushi", name: "Осака", price: 260, desc: "240 г. Огірок, Японський майонез, Лосось, Креветки, Соус унагі", img: "https://sushiwin.vn.ua/img/products/114/9t1sW5tYas6BHDT4fHhHXgyKLKehlM1aqEcEQ8Gm.jpeg"},
+            {id: "115", cat: "sushi", name: "Фішфрешрол", price: 290, desc: "280 г. Вугор, Огірок, Зелена цибуля, Японський майонез, Лосось, Ікра тобіко, Тунець, Соус унагі", img: "https://sushiwin.vn.ua/img/products/115/mRyv12xXhhJQrGpYfPA83fxifJW0VZymhIHs44hU.jpeg"},
+            {id: "118", cat: "sushi", name: "Спайсі креветка", price: 270, desc: "270 г. Крем-сир, Огірок, Зелена цибуля, Креветки, Соус спайсі", img: "https://sushiwin.vn.ua/img/products/118/2C3mNM4wN288ypSX1ylMUOjWsoKz40r8yzCy8anT.jpeg"},
+            {id: "119", cat: "sushi", name: "Спайсі лосось", price: 260, desc: "270 г. Крем-сир, Огірок, Зелена цибуля, Лосось, Соус спайсі", img: "https://sushiwin.vn.ua/img/products/119/fgJeTXk6sprzxVO0ixxALNL9xIVuYm1HfWtpVlIe.jpeg"},
+            {id: "120", cat: "sushi", name: "Філадельфія з креветкою в ікрі", price: 280, desc: "240 г. Крем-сир, Огірок, Креветки, Ікра тобіко", img: "https://sushiwin.vn.ua/img/products/120/svCNd7nYIL4CU1sgowtt9pYTzD5YD6HwDP1i9uaZ.jpeg"},
+            {id: "121", cat: "sushi", name: "Унагі класік", price: 290, desc: "250 г. Вугор, Авокадо, Крем-сир, Ікра масаго, Кунжут, Соус унагі", img: "https://sushiwin.vn.ua/img/products/121/DQfuU1kOQMaEM1qdRZwTqjn1sF6F8mfRAB2wSU57.jpeg"},
+            {id: "122", cat: "sushi", name: "Королівський дракон", price: 330, desc: "270 г. Авокадо, Крем-сир, Лосось, Креветки, Ікра тобіко, Тунець, Соус унагі", img: "https://sushiwin.vn.ua/img/products/122/AD5OBJ2Yf15VD3o4QqFzIoKtHQtaO6bQyWMzzLJ8.jpeg"},
+            {id: "123", cat: "sushi", name: "Манго філа", price: 300, desc: "260 г. Крем-сир, Манго, Лосось, Креветки", img: "https://sushiwin.vn.ua/img/products/123/LTNPc32tN6EAEQHl3K3Fyyo6XWWZ4XBz1GXLXzUG.jpeg"},
+            {id: "124", cat: "sushi", name: "Філадельфія з креветкою в кунжуті", price: 270, desc: "240 г. Крем-сир, Огірок, Кунжут, Креветки", img: "https://sushiwin.vn.ua/img/products/124/G9A7PLAXxYU9XB9iOzEelsTbdQmw4QBzMf8ItqdC.jpeg"},
+            {id: "125", cat: "sushi", name: "Спайсі вугор", price: 300, desc: "270 г. Вугор, Крем-сир, Огірок, Зелена цибуля, Соус спайсі", img: "https://sushiwin.vn.ua/img/products/125/z2vKx5DKEMmomQ82AbWLPa18J34WnTnvJPY76EZg.jpeg"},
+            {id: "170", cat: "sushi", name: "Сирний з креветкою", price: 310, desc: "290 г. Крем-сир, Огірок, Ікра масаго, Норі, Тигрова креветка, Чедер", img: "https://sushiwin.vn.ua/img/products/170/GzkHH01uhEwoVcZLBrkOraPGv2GzyCHbIZHTkWa3.jpeg"},
+            {id: "171", cat: "sushi", name: "Чотири сира рол", price: 260, desc: "270 г. Крем-сир, Пармезан, Чедер, Сирний соус", img: "https://sushiwin.vn.ua/img/products/171/2QLS4W8sjeO52tGOnecAdWJSvkTvjs5xtD60LM6g.jpeg"},
+            {id: "172", cat: "sushi", name: "Сирний вугор+лосось", price: 290, desc: "280 г. Вугор, Огірок, Лосось, Чедер, Норі", img: "https://sushiwin.vn.ua/img/products/172/eGregfk3TeCoUtYg7OCkLq8TAKXGiQBDb9VdWL4x.jpeg"},
+            {id: "173", cat: "sushi", name: "Окінава з вугрем", price: 320, desc: "280 г. Вугор, Сніжний краб, Огірок, Ікра масаго, Норі, Тигрова креветка, Соус унагі", img: "https://sushiwin.vn.ua/img/products/173/Go3Ys7WP812qy8uohG8YtxGUOpLUnWfyHPaHmdeC.jpeg"},
+            {id: "174", cat: "sushi", name: "Окінава з лососем", price: 300, desc: "260 г. Сніжний краб, Огірок, Норі, Лосось, Тигрова креветка, Ікра масаго", img: "https://sushiwin.vn.ua/img/products/174/GbFmjIMyQrEjepmDobrJAFXCp3UvflLRFh2FCN0Z.jpeg"},
+            {id: "175", cat: "sushi", name: "ФілаЛюкс", price: 340, desc: "340 г. Авокадо, Крем-сир, Огірок, Ікра масаго, Лосось, Тигрова креветка, Соус унагі", img: "https://sushiwin.vn.ua/img/products/175/zHBeVIOJJnLYbJrYyRa06RPDGWPGzKVRPcprtMP8.jpeg"},
+            {id: "176", cat: "sushi", name: "Філадельфія вугор+лосось", price: 330, desc: "330 г. Вугор, Крем-сир, Огірок, Лосось, Тигрова креветка, Тунець, Соус унагі", img: "https://sushiwin.vn.ua/img/products/176/HPUfn7evEVXgBdrribgWkPabarASNLGBiKsocagm.jpeg"},
+            {id: "177", cat: "sushi", name: "Рол Ріо", price: 290, desc: "300 г. Авокадо, Крем-сир, Зелена цибуля, Лосось, Соус унагі, Ікра масаго", img: "https://sushiwin.vn.ua/img/products/177/iKme9ntyQv79aL9X2rPYbuq2MhnO85soTAtq8Eq7.jpeg"},
+            {id: "178", cat: "sushi", name: "Філа Грін", price: 240, desc: "240 г. Крем-сир, Огірок, Айсберг, Лосось", img: "https://sushiwin.vn.ua/img/products/178/RJWzsq3oPJLDlw7XQiXiN3DPtwREx6ZUx1GY3T0H.jpeg"},
+            {id: "210", cat: "sushi", name: "Шеф рол", price: 360, desc: "410 г. Лосось, Тигрова креветка, Нитки чилі, Грильований лосось", img: "https://sushiwin.vn.ua/img/products/210/WnuINy76BEHPCXOzqr0h8TyVlSYB2pwaC846EWFk.jpeg"},
+            {id: "211", cat: "sushi", name: "Фʼюжн лосось", price: 270, desc: "275 г. Авокадо, Сніжний краб, Лосось с/с", img: "https://sushiwin.vn.ua/img/products/211/RNejNJL5V23N9XTdiUnnTGWR9BAZDNRu8A2vmlEy.jpeg"},
+            {id: "212", cat: "sushi", name: "Фʼюжн креветка", price: 280, desc: "290 г. Авокадо, Сніжний краб, Ікра масаго, Креветки, Нитки чилі", img: "https://sushiwin.vn.ua/img/products/212/e98UbNWYNFMFaos5v80B8fE3Ln369RlhqZ5PXA8W.jpeg"},
+            {id: "213", cat: "sushi", name: "Унагі манго", price: 320, desc: "320 г. Вугор, Крем-сир, Манго, Ікра масаго, Лосось, Кунжут, Соус унагі", img: "https://sushiwin.vn.ua/img/products/213/nP8Kqi2fdRKVKuIiKOCGcN8ClVu0rrchXoG0xODN.jpeg"},
+            {id: "214", cat: "sushi", name: "Везувій", price: 260, desc: "260 г. Крем-сир, Манго, Ікра масаго, Лосось с/с", img: "https://sushiwin.vn.ua/img/products/214/JbkQlTAMlBJW0RQoDFzxdsRMLQ60MkTZWjPIt2ST.jpeg"},
+            {id: "215", cat: "sushi", name: "Аляска", price: 310, desc: "320 г. Авокадо, Крем-сир, Ікра масаго, Креветки, Соус спайсі, Нитки чилі", img: "https://sushiwin.vn.ua/img/products/215/KZ1RCaweVvqjnht9fPSE2XG0zKcsSBTkxEhhTQH8.jpeg"},
+            {id: "216", cat: "sushi", name: "Вулкан Ікура", price: 290, desc: "280 г. Крем-сир, Огірок, Ікра лососева, Лосось с/с", img: "https://sushiwin.vn.ua/img/products/216/h0AqhsNATMLGcPpfleXeZyduxaXp0ZkTsZZyb3Q1.jpeg"},
+            {id: "217", cat: "sushi", name: "Футомак сніжний краб", price: 270, desc: "310 г. Сніжний краб, Огірок, Лосось, Соус спайсі", img: "https://sushiwin.vn.ua/img/products/217/eClXHPSg2F1Gzlb6h5vtW5RYY0NKNMhlC1vWcAYd.jpeg"},
+            {id: "185", cat: "sushi", name: "Сяке унагі (гарячий)", price: 330, desc: "300 г. Вугор, Авокадо, Огірок, Ікра масаго, Лосось, Соус унагі", img: "https://sushiwin.vn.ua/img/products/185/2H6ZT9r77GEXTffKopkAluXDzkRaMZx3f7VmkKKK.jpeg"},
+            {id: "186", cat: "sushi", name: "Сяке Філадельфія (гарячий)", price: 280, desc: "300 г. Авокадо, Крем-сир, Ікра масаго, Лосось", img: "https://sushiwin.vn.ua/img/products/186/sV8NAXDb9MPknpIgzsCSbY8nrMxokCcNLYkTwvrs.jpeg"},
+            {id: "187", cat: "sushi", name: "Ебі Темпура (гарячий)", price: 260, desc: "300 г. Авокадо, Крем-сир, Ікра масаго, Креветки", img: "https://sushiwin.vn.ua/img/products/187/cPuAWR7diTFyhwguxBZSZJVxTX9jKelnG8fUa7zo.jpeg"},
+            
+            // БОУЛИ
+            {id: "202", cat: "bowl", name: "Боул з вугрем", price: 290, desc: "400 г. Вугор, Авокадо, Крем-сир, Огірок, Рис, Кунжут, Соус унагі, Соєві боби, Чері", img: "https://sushiwin.vn.ua/img/products/202/VTPWqy6JezYz1qz1N6qxg0KP1fkBpmpXiLWmx03n.jpeg"},
+            {id: "203", cat: "bowl", name: "Боул з лососем", price: 270, desc: "400 г. Авокадо, Крем-сир, Огірок, Ікра масаго, Рис, Лосось, Соєві боби, Чері", img: "https://sushiwin.vn.ua/img/products/203/7K2Eu0avzD40NQMGSdN3sGGG6HMJVJLAUOWfsHHq.jpeg"},
+            {id: "204", cat: "bowl", name: "Боул з креветкою", price: 265, desc: "380 г. Авокадо, Крем-сир, Ікра масаго, Груша, Рис, Креветки, Соєві боби, Чері", img: "https://sushiwin.vn.ua/img/products/204/JLj2ChszGlYjtjxBuCx4Y5FB74B922nmqCSuisvd.jpeg"},
+            {id: "205", cat: "bowl", name: "Боул з креветкою і лососем", price: 300, desc: "430 г. Авокадо, Крем-сир, Огірок, Ікра масаго, Рис, Лосось, Креветки, Соєві боби, Чері", img: "https://sushiwin.vn.ua/img/products/205/pBI0TzePAdqFoKjya3G4V6uPu1uwLUhbbdDLqmVb.jpeg"},
+            {id: "206", cat: "bowl", name: "Боул Грін", price: 240, desc: "380 г. Авокадо, Огірок, Горіховий соус, Рис, Салат Лолло россо, Соєві боби, Тофу, Хіяши", img: "https://sushiwin.vn.ua/img/products/206/SqRS3WsHRYw60hESfyJrGa6IeMxLvHo1jjPmdhFy.jpeg"},
+            {id: "143", cat: "bowl", name: "Салат з вугрем", price: 250, desc: "200 г. Вугор, Кунжут, Соус унагі, Салат айсберг, Болгарський перець, Томати, Салат Лолло россо", img: "https://sushiwin.vn.ua/img/products/143/JMSzilF0q6tHpbaUhLyNVQM5cYsrd015jAJrv4Rd.jpeg"},
+            {id: "144", cat: "bowl", name: "Салат з креветкою", price: 230, desc: "220 г. Тигрова креветка, Соус унагі, Салат айсберг, Томати, Сир Філадельфія, Салат Лолло россо, Огірок", img: "https://sushiwin.vn.ua/img/products/144/64TPZ4niRdi6N1q9aoY0KPwsGGKkXPJU2lERn3My.jpeg"},
+            {id: "145", cat: "bowl", name: "Салат зі сніжним крабом", price: 210, desc: "220 г. Сніжний краб, Огірок, Соус Фелікс, Рукола, Салат Лолло россо, Варена морква", img: "https://sushiwin.vn.ua/img/products/145/PyYU0wWgwk2KLn5qogdVdKi2ppk9ZFuMWtCHY5de.jpeg"},
+            {id: "146", cat: "bowl", name: "Салат зі свіжих овочів", price: 170, desc: "250 г. Огірок, Рукола, Цибуля, Сир моцарела, Салат айсберг, Болгарський перець, Томати, Салат Лолло россо, Оливкова олія", img: "https://sushiwin.vn.ua/img/products/146/EF8bXI0IKYuQacdeP4uDSJPvn7KL0kzBNjbaCxSo.jpeg"},
+            {id: "147", cat: "bowl", name: "Салат Цезар", price: 200, desc: "230 г. Бекон, Куряче філе, Салат айсберг, Соус Цезаріо, Томати, Сир пармезан, Перепелині яйця, Сухарі", img: "https://sushiwin.vn.ua/img/products/147/AKDhWe1rY1jr0oxbt4P2WRppLHjKFVWbG1oyMrB2.jpeg"},
+            {id: "72", cat: "bowl", name: "Хіяши вакаме", price: 100, desc: "130 г. Водорості, Горіховий соус, Кунжут, Соус унагі", img: "https://sushiwin.vn.ua/img/products/72/RZsqxAq08HMfDaQoGdFig0L2jFAkDQsWFoDtIVeu.png"},
+            
+            // WOK
+            {id: "182", cat: "wok", name: "Локшина з куркою", price: 190, desc: "420 г. Кунжут, Куряче філе, Болгарський перець, Стручкова фасоля", img: "https://sushiwin.vn.ua/img/products/182/4h3Nx2NAcMskAcarkaOLs067aAzc1TfC8M5zA9Ht.jpeg"},
+            {id: "183", cat: "wok", name: "Локшина з овочами", price: 160, desc: "420 г. Кунжут, Болгарський перець, Гриби шампіньйони, Стручкова фасоля", img: "https://sushiwin.vn.ua/img/products/183/FqFUtaGHTICIIppG1dEde5okXDIq4UlTLQHi6oZT.jpeg"},
+            {id: "184", cat: "wok", name: "Локшина з морепродуктами", price: 230, desc: "420 г. Лосось, Кунжут, Креветки, Соус унагі, Болгарський перець, Кальмар", img: "https://sushiwin.vn.ua/img/products/184/WaO4S9sfvaOPxqio6BHb30gtQraJadWOFQdEYpQE.jpeg"},
+            
+            // СЕТИ
+            {id: "64", cat: "set", name: "Філадельфія люкс", price: 910, desc: "1000 г. Філадельфія, Унагі філадельфія, Абогадо філадельфія, Філадельфія з тунцем", img: "https://sushiwin.vn.ua/img/products/64/Ym1HEW29JopGkzCCpLg8kqkHfSEHg4w0b5LLeZWD.jpeg"},
+            {id: "65", cat: "set", name: "Лосось сет", price: 490, desc: "500 г. Філадельфія Дрім, Макі з лососем, Нігірі-суші з лососем 2 шт, Спайсі-гункан з лососем 2 шт", img: "https://sushiwin.vn.ua/img/products/65/QTjezRAZDNKLxbmK5KlQqw3E3eKIvDZzQjrtBFYR.jpeg"},
+            {id: "66", cat: "set", name: "Макі сет", price: 380, desc: "480 г. Макі з тунцем, Макі з вугрем, Макі з лососем, Макі з авокадо", img: "https://sushiwin.vn.ua/img/products/66/LfSozcru5ZrAELMtJNvEOnEKXfnlSw6HBvi3PhmQ.jpeg"},
+            {id: "67", cat: "set", name: "Дракон сет", price: 850, desc: "740 г. Зелений дракон, Червоний дракон, Золотий дракон", img: "https://sushiwin.vn.ua/img/products/67/kfVKqCf1QITvg5DVRNPbpO5va0JPdwXKeS9WcNtK.jpeg"},
+            {id: "70", cat: "set", name: "Преміум сет", price: 905, desc: "900 г. Преміум Філадельфія Дрім, Преміум Філадельфія з тунцем, Преміум Унагі філадельфія", img: "https://sushiwin.vn.ua/img/products/70/8qcM8m4zXQ5uxu3mDQouMtQTFipKoBbEo2jOvFQ4.jpeg"},
+            {id: "71", cat: "set", name: "Фірмовий сет", price: 1290, desc: "1400 г. Філадельфія, Унагі філадельфія, Золотий дракон, Каліфорнія з тунцем в ікрі, Фірмовий рол, Катана", img: "https://sushiwin.vn.ua/img/products/71/Qc2pKvhQ8hloaKUlDFzoJvC4Ma3W9f9C0nDRLUFU.jpeg"},
+            {id: "127", cat: "set", name: "Умі сет", price: 1470, desc: "1300 г. Умімак, Філадельфія з креветкою в ікрі, Ямато, Нігірі лосось 4 шт, Нігірі креветка 4 шт, Гункан фелікс креветка 4 шт, Гункан фелікс лосось 4шт", img: "https://sushiwin.vn.ua/img/products/127/TNlb9xmyfsNiF1pLUFHpDQK8NSQTTpPW0nFZbIMT.jpeg"},
+            {id: "128", cat: "set", name: "Спайсі сет", price: 660, desc: "810 г. Спайсі лосось, Спайсі вугор, Спайсі креветка", img: "https://sushiwin.vn.ua/img/products/128/Hj7j2A2R1FwVkFFdyufhSt9gpqLNAc6I2mlwYF1P.jpeg"},
+            {id: "129", cat: "set", name: "Вугор сет", price: 610, desc: "480 г. Унагі філадельфія, Макі з вугрем, Нігірі вугор 4 шт", img: "https://sushiwin.vn.ua/img/products/129/iM5gymklGZELXNqF7HsIWvXBLE4HyLwHXWIYBvgx.jpeg"},
+            {id: "179", cat: "set", name: "Сирний сет", price: 510, desc: "840 г. Чотири сира, Сирний з креветкою, Сирний лосось +вугор", img: "https://sushiwin.vn.ua/img/products/179/3u9WNXTQsB8RwUsU1lgf2eVYTFVkd4euCpHGoyOI.jpeg"},
+            {id: "180", cat: "set", name: "Філадельфія сет", price: 830, desc: "1000 г. Філадельфія, Абогадо філадельфія, Філадельфія з тунцем, Філа грін", img: "https://sushiwin.vn.ua/img/products/180/WWRx0Pw00QQmyC5uIS91Rsu09hcQVYixzskdwASo.jpeg"},
+            {id: "181", cat: "set", name: "Мікс сет", price: 770, desc: "980 г. Філадельфія, Абогадо філадельфія, Каліфорнія з креветкою в ікрі, Каліфорнія з тунцем в кунжуті", img: "https://sushiwin.vn.ua/img/products/181/ISbgwAt4kGtdKyyQA1rlTQuWb4C7LBXEXz2oMkT2.jpeg"},
+            {id: "207", cat: "set", name: "Лососевий бум", price: 750, desc: "Акція Пн-Чт", img: "https://sushiwin.vn.ua/img/products/207/ik9eHhjci1DNdMDUS4yHskz6v1JtEtITurXvwkqk.jpeg"},
+            {id: "208", cat: "set", name: "Креветковий бум", price: 770, desc: "Акція Пн-Чт", img: "https://sushiwin.vn.ua/img/products/208/t7g9WqFsc1yt9Ih3I2ICgyWtVHJukUgOAA55OrvD.jpeg"},
+            {id: "218", cat: "set", name: "Сет Фʼюжн", price: 998, desc: "1160 г. Філадельфія з тунцем, Фʼюжн креветка, Фʼюжн лосось, Унагі манго", img: "https://sushiwin.vn.ua/img/products/218/LW3siHCD6AKPqgBUfZ6ShF8a3ChRDxRtGcfFwuk3.jpeg"},
+            {id: "188", cat: "set", name: "Темпура сет", price: 780, desc: "900 г. Сяке Унагі, Сяке Філа, Ебі темпура", img: "https://sushiwin.vn.ua/img/products/188/SjYiMXxfFo7smoYN6wdtrjKK8fqSs9gBXJ8M9Iyz.jpeg"},
+            
+            // НІГІРІ
+            {id: "1", cat: "nigiri", name: "Нігірі тунець", price: 60, desc: "35 г. Рис, Тунець", img: "https://sushiwin.vn.ua/img/products/1/Icevira5p5MVqhz73y3EKvZJ68jtfbqQ3x9sMbgU.jpeg"},
+            {id: "2", cat: "nigiri", name: "Нігірі лосось", price: 65, desc: "35 г. Рис, Лосось", img: "https://sushiwin.vn.ua/img/products/2/U4oASTEXVkA6uDiecId97nDGQnJ40LcheWqxuVqi.jpeg"},
+            {id: "3", cat: "nigiri", name: "Нігірі креветка", price: 60, desc: "35 г. Рис, Креветки", img: "https://sushiwin.vn.ua/img/products/3/yvc1PlvR9LWuVHGtBbxqWplrbWJVKdEp9fUTTJ4s.jpeg"},
+            {id: "4", cat: "nigiri", name: "Нігірі вугор", price: 75, desc: "35 г. Вугор, Норі, Рис, Кунжут, Соус унагі", img: "https://sushiwin.vn.ua/img/products/4/hJ98HI0sLsBzI0WfwtDjEZa5FODjuP7r0OZsgu3I.jpeg"},
+            
+            // ГУНКАНИ
+            {id: "5", cat: "gunkan", name: "Катана гункан", price: 70, desc: "35 г. Зелена цибуля, Рис, Лосось, Норі", img: "https://sushiwin.vn.ua/img/products/5/1ipJVQO0bLRik668gW76Y6BgZzRUxXh0nWipIFyJ.jpeg"},
+            {id: "6", cat: "gunkan", name: "Чука гункан", price: 60, desc: "35 г. Водорості, Норі, Горіховий соус, Рис, Кунжут", img: "https://sushiwin.vn.ua/img/products/6/JX5BwYy2o4DXpmJiYVRFAasO5E7ym8pgxMTX5yZN.jpeg"},
+            {id: "7", cat: "gunkan", name: "Тобіко гункан", price: 65, desc: "35 г. Норі, Рис, Ікра тобіко", img: "https://sushiwin.vn.ua/img/products/7/vYwTCjsOWVpiROihtmY7nIwUwNjQZwnvFg6MT7ir.jpeg"},
+            {id: "8", cat: "gunkan", name: "Лососева ікра", price: 110, desc: "35 г. Ікра лососева, Норі, Рис", img: "https://sushiwin.vn.ua/img/products/8/EUQ6CTFHPSlJNoebzBpdS22tdajkMNJ1q6YKqGqg.jpeg"},
+            {id: "9", cat: "gunkan", name: "Спайсі тунець гункан", price: 70, desc: "35 г. Норі, Рис, Тунець, Соус Фелікс", img: "https://sushiwin.vn.ua/img/products/9/EAWbUmXpa27sZ8cUMehCUnYVs3errMMnnb1mbRN1.jpeg"},
+            {id: "10", cat: "gunkan", name: "Фелікс тунець гункан", price: 70, desc: "35 г. Норі, Рис, Тунець, Соус Фелікс", img: "https://sushiwin.vn.ua/img/products/10/iEZQJKLG06IQfeQ54iruayU6n1MNICkgUKWPSFM1.jpeg"},
+            {id: "11", cat: "gunkan", name: "Спайсі лосось гункан", price: 75, desc: "35 г. Норі, Рис, Лосось, Соус спайсі", img: "https://sushiwin.vn.ua/img/products/11/cusnMaHllekC2GO9z58jUF57s7JN0H2uA8kirZUp.jpeg"},
+            {id: "12", cat: "gunkan", name: "Фелікс лосось гункан", price: 75, desc: "35 г. Норі, Рис, Лосось, Соус Фелікс", img: "https://sushiwin.vn.ua/img/products/12/co2gPu0FjysmfBGt73iZvb6GjCrVYHvyPhE4VtlE.jpeg"},
+            {id: "13", cat: "gunkan", name: "Спайсі вугор гункан", price: 85, desc: "35 г. Вугор, Авокадо, Норі, Рис, Соус спайсі", img: "https://sushiwin.vn.ua/img/products/13/nwjl4envs6gV5pNUeSith0uLc2nymQLvUApTTqGX.jpeg"},
+            {id: "14", cat: "gunkan", name: "Фелікс вугор гункан", price: 85, desc: "35 г. Вугор, Норі, Рис, Соус Фелікс", img: "https://sushiwin.vn.ua/img/products/14/hNOP7uu4vV7yi2ywlve5MZGtC3U3jz4TK4egMl1J.jpeg"},
+            {id: "15", cat: "gunkan", name: "Спайсі тигрова креветка гункан", price: 80, desc: "35 г. Норі, Рис, Соус спайсі, Тигрова креветка", img: "https://sushiwin.vn.ua/img/products/15/OYHa1I5AELjRvh7O2ErsnzFD0olXYsSAEmvPrGPJ.jpeg"},
+            {id: "16", cat: "gunkan", name: "Фелікс тигрова креветка гункан", price: 80, desc: "35 г. Норі, Рис, Соус спайсі, Тигрова креветка", img: "https://sushiwin.vn.ua/img/products/16/2D3T6kd6UFbAn2MHoqWjzpjMC8oi2zf4V5au2J2l.jpeg"},
+            
+            // НАПОЇ
+            {id: "80", cat: "drink", name: "Coca-cola 1 л", price: 60, desc: "1 л", img: "https://sushiwin.vn.ua/img/products/80/54OQfvjxuUWgRUije5Xzs8ZjaZ6vInHPlqgFa5Co.png"},
+            {id: "82", cat: "drink", name: "Coca-cola 0.33", price: 35, desc: "0,33 л", img: "https://sushiwin.vn.ua/img/products/82/SU8HXGx5yhJCegOezAFf3ZpA043YxssHpzEpk9MP.png"},
+            {id: "85", cat: "drink", name: "Fanta 0.5", price: 40, desc: "0.5 л", img: "https://sushiwin.vn.ua/img/products/85/5paK9s5QNng98MzjWOhKLRptV0fhPx1f48ji9Nqr.png"},
+            {id: "87", cat: "drink", name: "Coca-cola 0.5", price: 40, desc: "0.5 л", img: "https://sushiwin.vn.ua/img/products/87/ef3KUqR1gJHiZGoRZ7bGVBzRuZ5swxVcqaBAbbei.png"},
+            {id: "89", cat: "drink", name: "Fanta 1 л", price: 60, desc: "1 л", img: "https://sushiwin.vn.ua/img/products/89/g1Rg7rpXVP0HnruHngvwdIQ1j4PFt2NObI6knlMz.png"},
+            {id: "110", cat: "drink", name: "Сік Rich в асортименті", price: 80, desc: "1л", img: "https://sushiwin.vn.ua/img/products/110/TjhoWvF6K8USWukjky2NrcZIrRlYPyaFhOGBel0B.png"},
+            
+            // ДОБАВКИ
+            {id: "73", cat: "extra", name: "Горіховий соус", price: 30, desc: "30 г", img: "https://sushiwin.vn.ua/img/products/73/w7c6S9xgMHK3HZUtrlJyraPJFxqf4ldPO5fKPS6O.png"},
+            {id: "74", cat: "extra", name: "Соус Унагі", price: 30, desc: "30 г", img: "https://sushiwin.vn.ua/img/products/74/cr1ZAnqhdAkSxz1eLYCDrWhwabulFjarAzOizvoY.png"},
+            {id: "75", cat: "extra", name: "Соус спайсі", price: 30, desc: "30 г", img: "https://sushiwin.vn.ua/img/products/75/gDAIFxvP9VioDmXMYOBYjWut8PmPsoVEEZDeoxqh.png"},
+            {id: "76", cat: "extra", name: "Соєвий соус", price: 20, desc: "50 г", img: "https://sushiwin.vn.ua/img/products/76/CFFoX7kqRnUVHtWgjAuyMREitlo4rrOPUkBQraCe.png"},
+            {id: "77", cat: "extra", name: "Васабі", price: 15, desc: "50 г", img: "https://sushiwin.vn.ua/img/products/77/bKig9VPTFQE8kLcLzOJGl8nUj2MXLMKpCkVO4w9D.png"},
+            {id: "78", cat: "extra", name: "Імбир", price: 20, desc: "50 г", img: "https://sushiwin.vn.ua/img/products/78/7E87APHYWDI3MgaLobxDof5UvOMhjUoHZMAgf7sG.png"}
+        ];
+
+        const container = document.getElementById('products');
+
+        function render(category) {
+            try {
+                container.innerHTML = '';
+                products.forEach(p => {
+                    if (category !== 'all' && p.cat !== category) return;
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    const count = cart[p.id] || 0;
+                    card.innerHTML = `
+                        <div class="count-badge" style="display: ${count > 0 ? 'flex' : 'none'}">${count}</div>
+                        <img src="${p.img}" onerror="this.src='https://placehold.co/400?text=SushiWin'">
+                        <div class="card-body">
+                            <h3>${p.name}</h3>
+                            <div class="desc">${p.desc}</div>
+                            <div class="price-row">
+                                <div class="price">${p.price} ₴</div>
+                                <div class="btn-add" style="display: ${count === 0 ? 'block' : 'none'}" onclick="changeQty('${p.id}', 1)">Купити</div>
+                                <div class="stepper" style="display: ${count > 0 ? 'flex' : 'none'}">
+                                    <div class="step-btn" onclick="changeQty('${p.id}', -1)">-</div>
+                                    <div class="step-val">${count}</div>
+                                    <div class="step-btn" onclick="changeQty('${p.id}', 1)">+</div>
+                                </div>
+                            </div>
+                        </div>`;
+                    container.appendChild(card);
+                });
+            } catch(e) {
+                console.error("Render Error:", e);
+                document.getElementById('error-log').style.display = 'block';
+                document.getElementById('error-log').innerHTML += `Render Error: ${e.message}<br>`;
+            }
+        }
+
+        window.changeQty = function(id, delta) {
+            if (!cart[id]) cart[id] = 0;
+            cart[id] += delta;
+            if (cart[id] <= 0) delete cart[id];
+            
+            const activeTab = document.querySelector('.tab.active').getAttribute('onclick').match(/'([^']+)'/)[1];
+            render(activeTab);
+            updateFloatingBar();
+            renderCartItems();
+        };
+
+        window.filter = function(cat, btn) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            render(cat);
+        };
+
+        function updateFloatingBar() {
+            let total = 0;
+            let count = 0;
+            for (const [id, qty] of Object.entries(cart)) {
+                const p = products.find(x => x.id == id);
+                if (p) {
+                    total += p.price * qty;
+                    count += qty;
+                }
+            }
+            
+            const bar = document.getElementById('floating-bar');
+            if (count > 0) {
+                bar.classList.add('visible');
+                document.getElementById('bar-total').innerText = `${total} ₴`;
+            } else {
+                bar.classList.remove('visible');
+                closeCart();
+            }
+            
+            checkSmartCutlery();
+            updateCheckoutButton(total);
+        }
+
+        function openCart() {
+            document.getElementById('cart-modal').classList.add('open');
+            renderCartItems();
+        }
+
+        function closeCart() {
+            document.getElementById('cart-modal').classList.remove('open');
+        }
+
+        function renderCartItems() {
+            const list = document.getElementById('cart-items-container');
+            list.innerHTML = '';
+            for (const [id, qty] of Object.entries(cart)) {
+                const p = products.find(x => x.id == id);
+                if (!p) continue;
+                list.innerHTML += `
+                    <div class="cart-item">
+                        <img src="${p.img}">
+                        <div class="cart-item-info">
+                            <div class="cart-item-title">${p.name}</div>
+                            <div class="cart-item-price">${p.price * qty} ₴</div>
+                        </div>
+                        <div class="cart-stepper">
+                            <div class="cart-btn" onclick="changeQty('${id}', -1)">-</div>
+                            <div style="font-weight:bold; width:20px; text-align:center;">${qty}</div>
+                            <div class="cart-btn" onclick="changeQty('${id}', 1)">+</div>
+                        </div>
+                    </div>`;
+            }
+        }
+
+        function checkSmartCutlery() {
+            let needsSticks = false;
+            const asianCats = ['sushi', 'set', 'maki', 'gunkan', 'nigiri', 'bowl', 'wok'];
+            for (const id of Object.keys(cart)) {
+                const p = products.find(x => x.id == id);
+                if (p && asianCats.includes(p.cat)) {
+                    needsSticks = true;
+                    break;
+                }
+            }
+            const block = document.getElementById('sticks-block');
+            if (needsSticks) block.classList.add('show');
+            else block.classList.remove('show');
+        }
+
+        window.changeSticks = function(delta) {
+            sticks += delta;
+            if (sticks < 0) sticks = 0;
+            if (sticks > 20) sticks = 20;
+            document.getElementById('stick-val').innerText = sticks;
+        };
+
+        window.setDelivery = function(type) {
+            deliveryType = type;
+            document.querySelectorAll('.d-option').forEach(d => d.classList.remove('active'));
+            document.getElementById('opt-' + type).classList.add('active');
+            
+            const addrGroup = document.getElementById('address-group');
+            if (type === 'delivery') {
+                addrGroup.style.display = 'block';
+                deliveryCost = FIXED_DELIVERY_PRICE;
+            } else {
+                addrGroup.style.display = 'none';
+                deliveryCost = 0;
+            }
+            updateFloatingBar();
+        }
+
+        function updateCheckoutButton(itemsTotal) {
+            const btn = document.getElementById('btn-checkout');
+            const total = itemsTotal + deliveryCost;
+            btn.innerText = `Оформити за ${total} ₴`;
+            if (itemsTotal < MIN_ORDER) {
+                btn.disabled = true;
+                btn.innerText = `Мін. замовлення ${MIN_ORDER} ₴`;
+            } else {
+                btn.disabled = false;
+            }
+        }
+
+        window.submitOrder = function() {
+            const name = document.getElementById('input-name').value.trim();
+            const phone = document.getElementById('input-phone').value.trim();
+            const address = document.getElementById('input-address').value.trim();
+            const comment = document.getElementById('input-comment').value.trim();
+
+            if (!name) return alert("Будь ласка, введіть Ваше ім'я!");
+            if (!phone) return alert("Введіть номер телефону!");
+            if (deliveryType === 'delivery' && !address) return alert("Вкажіть адресу доставки!");
+
+            tg.showConfirm(`Все вірно? Замовляємо?`, (ok) => {
+                if(ok) {
+                    const data = {
+                        cart: cart,
+                        delivery_type: deliveryType,
+                        delivery_cost: deliveryCost,
+                        client_name: name,
+                        phone: phone,
+                        address: address,
+                        comment: comment,
+                        sticks: sticks
+                    };
+                    tg.sendData(JSON.stringify(data));
+                }
+            });
+        }
+
+        // Запуск рендера з перевіркою
+        try {
+            render('all');
+        } catch(e) {
+            console.error("Critical Render Error:", e);
+            document.getElementById('error-log').style.display = 'block';
+            document.getElementById('error-log').innerHTML += `Critical: ${e.message}<br>`;
+        }
+    </script>
+</body>
+</html>
